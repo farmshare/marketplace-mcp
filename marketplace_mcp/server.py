@@ -16,6 +16,7 @@ from marketplace_mcp.tools.catalog import router as catalog_router
 from marketplace_mcp.tools.cart import router as cart_router
 from marketplace_mcp.tools.orders import router as orders_router
 from marketplace_mcp.tools.seller import router as seller_router
+from marketplace_mcp.webhooks import router as webhooks_router
 from marketplace_mcp.auth import optional_auth, AuthUser
 
 app = FastAPI(
@@ -24,11 +25,12 @@ app = FastAPI(
     description="MCP tools for Farmshare marketplace e-commerce",
 )
 
-# Include tool routers (with auth dependencies)
+# Include tool routers
 app.include_router(catalog_router)  # Public endpoints
 app.include_router(cart_router)  # Optional auth
-app.include_router(orders_router, dependencies=[Depends(optional_auth)])
-app.include_router(seller_router, dependencies=[Depends(optional_auth)])
+app.include_router(orders_router)  # Auth required
+app.include_router(seller_router)  # Auth required
+app.include_router(webhooks_router)  # Public endpoints
 
 # Configuration from environment
 MARKETPLACE_API_URL = os.getenv("MARKETPLACE_API_URL", "http://localhost:8001")

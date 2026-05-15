@@ -1,6 +1,6 @@
 # Marketplace MCP Server - Development Log
 
-## Status: Stage 3 - Feature Completion (In Progress)
+## Status: Stage 4 - Production Ready (In Progress)
 
 ### Completed ✓
 - [x] Repository initialization (git init)
@@ -12,21 +12,20 @@
 - [x] **Authentication module** (JWT + guest mode support)
 - [x] **Catalog tools** - NLP search, product/shop listing
 - [x] **Cart tools** - create, add items, remove, view, clear
-- [x] **Order tools** - get order, list orders, initiate payment
+- [x] **Order tools** - get order, list orders, create, initiate payment
 - [x] **Seller tools** - create shop, create/update products
 - [x] **Payment module** - Stripe, crypto processors, intents
+- [x] **Stock reservation** - Optimistic locking, cart → order flow
+- [x] **Webhooks** - Stripe, crypto callback endpoints
 
 ### In Progress
-- [ ] Cart → Order placement flow
-- [ ] Stock reservation logic
-- [ ] Payment webhook handlers
 - [ ] Error handling improvements
+- [ ] Tests
 
 ### Next Steps
-1. Connect cart tools to order creation
-2. Add payment webhook endpoints
-3. Implement stock reservation with optimistic locking
-4. Add tests
+1. Add unit/integration tests
+2. Push to GitHub (farmshare/marketplace-mcp)
+3. Docker configuration
 
 ---
 
@@ -47,13 +46,24 @@
 - Stripe for card payments
 - Crypto wallet payments
 
+### Stock Management
+- Optimistic locking with 5-minute TTL
+- Reservation before order confirmation
+- Automatic stock deduction on payment success
+
 ---
 
 ## Progress Updates
+
+### 2026-05-15 08:45 UTC
+- **Commit:** `7a41aff` - Cart-to-order flow + stock reservation
+- **Commit:** (unpushed) - Webhooks, server updates
+- Connected cart tools to order creation with stock validation
+- Added `StockManager` with reservation logic
+- Added Stripe/crypto webhook endpoints
+- **Total commits:** 4
 
 ### 2026-05-15 08:15 UTC
 - **Commit:** `3125d08` - Seller tools, payments, order flow
 - Added payment module with Stripe and crypto processors
 - Implemented seller tools: create shop, create/update products
-- Connected all tools through auth middleware
-- **Total commits:** 3 (011f173 → 66fe199 → 3125d08)
