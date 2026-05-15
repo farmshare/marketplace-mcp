@@ -10,13 +10,17 @@ MCP tools:
 """
 
 from typing import Optional, List
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 from enum import Enum
 from datetime import datetime
 
 from marketplace_mcp.client import get_client
 from marketplace_mcp.auth import AuthUser, require_auth
+from marketplace_mcp.payments import (
+    PaymentMethod, PaymentStatus, PaymentIntent,
+    get_payment_processor,
+)
 
 router = APIRouter(prefix="/tools", tags=["orders"])
 
@@ -62,8 +66,41 @@ async def create_order(
     user: AuthUser = Depends(require_auth),
 ):
     """Create order from cart."""
-    # TODO: Get cart from cart store, validate items, create via API
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    client = await get_client()
+    
+    # TODO: Get cart from cart store (in-memory or Redis)
+    # For now, simulate from cart_id
+    order_data = {
+        "user_id": user.user_id,
+        "cart_id": cart_id,
+        # Items would come from cart
+    }
+    
+    try:
+        data = await client.create_order(order_data)
+        return Order(
+            id=str(data["id"]),
+            cart_id=str(data.get("cart_id")),
+            user_id=str(data.get("user_id", "")),
+            shop_id=str(data.get("shop_id", "")),
+            items=[
+                OrderItem(
+                    product_id=str(i["product_id"]),
+                    product_name=i.get("name", ""),
+                    quantity=i.get("quantity", 1),
+                    price=i.get("price", 0),
+                    total=i.get("total", 0),
+                )
+                for i in data.get("items", [])
+            ],
+            subtotal=data.get("subtotal", 0),
+            total=data.get("total", 0),
+            currency=data.get("currency", "RUB"),
+            status=OrderStatus(data.get("status", "created")),
+            created_at=data.get("created_at"),
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create order: {e}")
 
 
 @router.get("/orders/{order_id}", response_model=Order)
@@ -142,12 +179,29 @@ async def cancel_order(
     raise HTTPException(status_code=501, detail="Not implemented yet")
 
 
-@router.post("/orders/{order_id}/pay")
+@router.post("/orders/{order_id}/pay", response_model=PaymentIntent)
 async def initiate_payment(
     order_id: str,
-    payment_method: str,
+    payment_method: PaymentMethod,
     user: AuthUser = Depends(require_auth),
 ):
     """Initiate payment for order."""
-    # TODO: Integrate with Stripe/crypto payment providers
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    client = await get_client()
+    
+    # Get order details
+    try:
+        data = await client.get_order(order_id)
+        amount = data.get("total", 0)
+        currency = data.get("currency", "RUB")
+    except Exception as e:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    # Create payment intent
+    processor = get_payment_processor(payment_method)
+    intent = await processor.create_payment_intent(
+        amount=amount,
+        currency=currency,
+        order_id=order_id,
+    )
+    
+    return intent

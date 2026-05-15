@@ -1,26 +1,32 @@
 # Marketplace MCP Server - Development Log
 
-## Status: Stage 1 - Foundation (In Progress)
+## Status: Stage 3 - Feature Completion (In Progress)
 
-### Completed
+### Completed ✓
 - [x] Repository initialization (git init)
 - [x] Project structure created at `/root/marketplace-mcp`
 - [x] pyproject.toml configured
 - [x] Basic FastAPI server setup
 - [x] Tool router structure defined
+- [x] **HTTP client** (`MarketplaceClient`) for marketplace API
+- [x] **Authentication module** (JWT + guest mode support)
+- [x] **Catalog tools** - NLP search, product/shop listing
+- [x] **Cart tools** - create, add items, remove, view, clear
+- [x] **Order tools** - get order, list orders, initiate payment
+- [x] **Seller tools** - create shop, create/update products
+- [x] **Payment module** - Stripe, crypto processors, intents
 
 ### In Progress
-- [ ] Environment configuration
-- [ ] Database connection (reuse marketplace ORM)
-- [ ] Authentication module (JWT + guest mode)
-- [ ] HTTP client for marketplace API
+- [ ] Cart → Order placement flow
+- [ ] Stock reservation logic
+- [ ] Payment webhook handlers
+- [ ] Error handling improvements
 
 ### Next Steps
-1. Create models/schemas based on existing marketplace schemas
-2. Implement catalog tools (search_products, get_product)
-3. Implement cart tools (create_cart, add_to_cart, get_cart)
-4. Implement order tools (create_order, get_order)
-5. Implement seller tools (create_shop, list_products)
+1. Connect cart tools to order creation
+2. Add payment webhook endpoints
+3. Implement stock reservation with optimistic locking
+4. Add tests
 
 ---
 
@@ -28,21 +34,21 @@
 
 ### Transport Layer
 - **HTTP-based** for remote agents (matches marketplace)
-- **Endpoints:** `/catalog`, `/cart`, `/orders`, `/seller`
+- **Endpoints:** `/tools/search`, `/tools/cart`, `/tools/orders`, etc.
 
 ### Authentication
 - Guest mode for public browsing (no auth required)
 - JWT token-based auth for user-specific operations
-- API key support for automated agents
+- `X-User-ID` header for user context
+- `X-Auth-Token` header for JWT bearer token
 
-### Schema Reuse
-- Import types from `app.schemas.*` where possible
-- Create lightweight Pydantic models for MCP-specific needs
+### Payment Flow
+- `PaymentIntent` model with client secrets
+- Stripe for card payments
+- Crypto wallet payments
 
 ---
 
 ## Progress Updates
 
-### 2026-05-15 07:10 UTC
-- Initial commit: project structure, pyproject.toml, server.py
-- Plan documented in `/root/.openclaw/workspace/mcp-plan/README.md`
+### 2026-05-15 08:15 UTC (Current)

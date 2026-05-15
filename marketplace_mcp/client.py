@@ -66,6 +66,10 @@ class MarketplaceClient:
         """List shops."""
         return await self._request("GET", "/v1/shops", params=filters)
     
+    async def list_products(self, **filters) -> Dict[str, Any]:
+        """List products."""
+        return await self._request("GET", "/v1/products", params=filters)
+    
     # Order endpoints
     async def create_order(self, order_data: Dict) -> Dict[str, Any]:
         """Create new order."""
