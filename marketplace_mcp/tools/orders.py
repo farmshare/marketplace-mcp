@@ -21,6 +21,7 @@ from marketplace_mcp.payments import (
     PaymentMethod, PaymentStatus, PaymentIntent,
     get_payment_processor,
 )
+from marketplace_mcp.inventory import stock_manager
 
 router = APIRouter(prefix="/tools", tags=["orders"])
 
@@ -68,16 +69,47 @@ async def create_order(
     """Create order from cart."""
     client = await get_client()
     
-    # TODO: Get cart from cart store (in-memory or Redis)
-    # For now, simulate from cart_id
+    # Get cart from cart storage (imported from cart module)
+    from marketplace_mcp.tools.cart import _carts
+    
+    if cart_id not in _carts:
+        raise HTTPException(status_code=404, detail="Cart not found")
+    
+    cart_data = _carts[cart_id]
+    
+    # Validate stock availability
+    for item in cart_data["items"]:
+        product_id = item["product_id"]
+        quantity = item["quantity"]
+        
+        # Reserve stock
+        reserved = await stock_manager.reserve_stock(
+            product_id=product_id,
+            quantity=quantity,
+            order_id="temp",
+        )
+        
+        if not reserved:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Insufficient stock for product {product_id}"
+            )
+    
+    # Create order via API
     order_data = {
         "user_id": user.user_id,
         "cart_id": cart_id,
-        # Items would come from cart
+        "items": cart_data["items"],
     }
     
     try:
         data = await client.create_order(order_data)
+        
+        # Update reservations with real order ID
+        for res_id, reservation in list(stock_manager._reservations.items()):
+            if reservation.status == "active":
+                reservation.order_id = str(data["id"])
+        
         return Order(
             id=str(data["id"]),
             cart_id=str(data.get("cart_id")),
@@ -175,7 +207,6 @@ async def cancel_order(
     user: AuthUser = Depends(require_auth),
 ):
     """Cancel pending order."""
-    # TODO: Implement via API
     raise HTTPException(status_code=501, detail="Not implemented yet")
 
 

@@ -51,4 +51,9 @@
 
 ## Progress Updates
 
-### 2026-05-15 08:15 UTC (Current)
+### 2026-05-15 08:15 UTC
+- **Commit:** `3125d08` - Seller tools, payments, order flow
+- Added payment module with Stripe and crypto processors
+- Implemented seller tools: create shop, create/update products
+- Connected all tools through auth middleware
+- **Total commits:** 3 (011f173 → 66fe199 → 3125d08)
