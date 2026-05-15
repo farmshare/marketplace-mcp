@@ -15,6 +15,9 @@ from pydantic import BaseModel, Field
 from enum import Enum
 from datetime import datetime
 
+from marketplace_mcp.client import get_client
+from marketplace_mcp.auth import AuthUser, require_auth
+
 router = APIRouter(prefix="/tools", tags=["orders"])
 
 
@@ -51,60 +54,100 @@ class Order(BaseModel):
     currency: str = "RUB"
     status: OrderStatus = OrderStatus.CREATED
     created_at: Optional[datetime] = None
-    paid_at: Optional[datetime] = None
-    shipped_at: Optional[datetime] = None
-    delivered_at: Optional[datetime] = None
 
 
 @router.post("/orders", response_model=Order)
 async def create_order(
     cart_id: str,
-    user_id: str,
-    x_auth_token: Optional[str] = Header(None, alias="X-Auth-Token"),
+    user: AuthUser = Depends(require_auth),
 ):
     """Create order from cart."""
-    # TODO: Implement
-    raise HTTPException(status_code=404, detail="Cart not found")
+    # TODO: Get cart from cart store, validate items, create via API
+    raise HTTPException(status_code=501, detail="Not implemented yet")
 
 
 @router.get("/orders/{order_id}", response_model=Order)
 async def get_order(
     order_id: str,
-    user_id: Optional[str] = None,
+    user: AuthUser = Depends(require_auth),
 ):
     """Get order details."""
-    # TODO: Implement
-    raise HTTPException(status_code=404, detail="Order not found")
+    client = await get_client()
+    
+    try:
+        data = await client.get_order(order_id)
+        return Order(
+            id=str(data["id"]),
+            user_id=str(data.get("user_id", "")),
+            shop_id=str(data.get("shop_id", "")),
+            items=[
+                OrderItem(
+                    product_id=str(i["product_id"]),
+                    product_name=i.get("name", ""),
+                    quantity=i.get("quantity", 1),
+                    price=i.get("price", 0),
+                    total=i.get("total", 0),
+                )
+                for i in data.get("items", [])
+            ],
+            subtotal=data.get("subtotal", 0),
+            total=data.get("total", 0),
+            currency=data.get("currency", "RUB"),
+            status=OrderStatus(data.get("status", "created")),
+            created_at=data.get("created_at"),
+        )
+    except Exception as e:
+        raise HTTPException(status_code=404, detail=f"Order not found: {e}")
 
 
 @router.get("/orders", response_model=List[Order])
 async def list_orders(
-    user_id: str,
     status: Optional[OrderStatus] = None,
     limit: int = 20,
-    skip: int = 0,
+    user: AuthUser = Depends(require_auth),
 ):
     """List user's orders."""
-    # TODO: Implement
-    return []
+    client = await get_client()
+    
+    try:
+        filters = {"limit": limit}
+        if status:
+            filters["status"] = status.value
+        
+        data = await client.list_orders(**filters)
+        return [
+            Order(
+                id=str(o["id"]),
+                user_id=str(o.get("user_id", "")),
+                shop_id=str(o.get("shop_id", "")),
+                items=[],
+                total=o.get("total", 0),
+                currency=o.get("currency", "RUB"),
+                status=OrderStatus(o.get("status", "created")),
+                created_at=o.get("created_at"),
+            )
+            for o in data.get("items", [])
+        ]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list orders: {e}")
 
 
 @router.post("/orders/{order_id}/cancel")
 async def cancel_order(
     order_id: str,
-    user_id: str,
+    user: AuthUser = Depends(require_auth),
 ):
     """Cancel pending order."""
-    # TODO: Implement
-    raise HTTPException(status_code=404, detail="Order not found")
+    # TODO: Implement via API
+    raise HTTPException(status_code=501, detail="Not implemented yet")
 
 
 @router.post("/orders/{order_id}/pay")
 async def initiate_payment(
     order_id: str,
     payment_method: str,
-    x_auth_token: Optional[str] = Header(None, alias="X-Auth-Token"),
+    user: AuthUser = Depends(require_auth),
 ):
     """Initiate payment for order."""
-    # TODO: Implement
-    raise HTTPException(status_code=404, detail="Order not found")
+    # TODO: Integrate with Stripe/crypto payment providers
+    raise HTTPException(status_code=501, detail="Not implemented yet")

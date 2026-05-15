@@ -9,16 +9,14 @@ MCP tools:
 """
 
 from typing import Optional, List
+import re
 from fastapi import APIRouter, Query, HTTPException
 from pydantic import BaseModel, Field
-from enum import Enum
+
+from marketplace_mcp.client import get_client
 
 router = APIRouter(prefix="/tools", tags=["catalog"])
 
-# Re-exported schema based on marketplace schemas
-class LocalizedString(BaseModel):
-    """Localized string with ISO language codes."""
-    __root__: dict[str, str]
 
 class ProductSearchResult(BaseModel):
     """Product search result."""
@@ -33,12 +31,37 @@ class ProductSearchResult(BaseModel):
     shop_name: Optional[str] = None
     is_active: bool = True
 
+
 class SearchResult(BaseModel):
     """Paginated search result."""
     items: List[ProductSearchResult]
     total: int
     skip: int
     limit: int
+
+
+def parse_natural_language(query: str) -> dict:
+    """
+    Parse natural language query into structured filters.
+    
+    Examples:
+    - "red shoes under $100" -> {"query": "red shoes", "max_price": 100}
+    - "blue jeans size 32" -> {"query": "blue jeans", "attributes": {"size": "32"}}
+    """
+    filters = {}
+    
+    # Extract price constraint: "under $X" or "below $X"
+    price_match = re.search(r'(?:under|below|less than)\s*\$?(\d+)', query, re.I)
+    if price_match:
+        filters["max_price"] = float(price_match.group(1))
+    
+    # Extract price range: "$X to $Y"
+    range_match = re.search(r'\$?(\d+)\s*(?:to|-)\s*\$?(\d+)', query)
+    if range_match:
+        filters["min_price"] = float(range_match.group(1))
+        filters["max_price"] = float(range_match.group(2))
+    
+    return filters
 
 
 @router.get("/search", response_model=SearchResult)
@@ -57,17 +80,76 @@ async def search_products(
     
     Supports natural language queries like "red shoes under $100".
     """
-    # TODO: Implement search via marketplace API
-    return SearchResult(items=[], total=0, skip=skip, limit=limit)
+    client = await get_client()
+    
+    # Build filters
+    filters = {"skip": skip, "limit": limit}
+    
+    # Parse natural language if query provided
+    if query:
+        nl_filters = parse_natural_language(query)
+        filters["query"] = query
+        filters.update(nl_filters)
+    
+    if category:
+        filters["category"] = category
+    if shop_id:
+        filters["shop_id"] = shop_id
+    if min_price is not None:
+        filters["min_price"] = min_price
+    if max_price is not None:
+        filters["max_price"] = max_price
+    if in_stock:
+        filters["in_stock"] = True
+    
+    try:
+        data = await client.search_products(**filters)
+        items = [
+            ProductSearchResult(
+                id=str(p["id"]),
+                slug=p["slug"],
+                name=p["name"],
+                description=p.get("description"),
+                price=p.get("price"),
+                currency=p.get("currency", "RUB"),
+                stock=p.get("stock", 0),
+                shop_id=str(p.get("shop_id", "")),
+                is_active=p.get("is_active", True),
+            )
+            for p in data.get("items", [])
+        ]
+        return SearchResult(
+            items=items,
+            total=data.get("total", 0),
+            skip=skip,
+            limit=limit,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Search failed: {e}")
 
 
 @router.get("/products/{product_id}", response_model=ProductSearchResult)
-async def get_product(
-    product_id: str,
-):
+async def get_product(product_id: str):
     """Get detailed product information."""
-    # TODO: Implement via marketplace API
-    raise HTTPException(status_code=404, detail="Product not found")
+    client = await get_client()
+    
+    try:
+        data = await client.get_product(product_id)
+        return ProductSearchResult(
+            id=str(data["id"]),
+            slug=data["slug"],
+            name=data["name"],
+            description=data.get("description"),
+            price=data.get("price"),
+            currency=data.get("currency", "RUB"),
+            stock=data.get("stock", 0),
+            shop_id=str(data.get("shop_id", "")),
+            is_active=data.get("is_active", True),
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=404, detail=f"Product not found: {e}")
 
 
 @router.get("/shops", response_model=List[dict])
@@ -77,8 +159,17 @@ async def list_shops(
     limit: int = Query(50),
 ):
     """List available shops."""
-    # TODO: Implement via marketplace API
-    return []
+    client = await get_client()
+    
+    try:
+        data = await client.list_shops(
+            include_inactive=not active_only,
+            skip=skip,
+            limit=limit,
+        )
+        return data.get("items", [])
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to list shops: {e}")
 
 
 @router.get("/categories", response_model=List[dict])

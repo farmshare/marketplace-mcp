@@ -10,12 +10,13 @@ Provides AI agents with tools to:
 """
 
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 
 from marketplace_mcp.tools.catalog import router as catalog_router
 from marketplace_mcp.tools.cart import router as cart_router
 from marketplace_mcp.tools.orders import router as orders_router
 from marketplace_mcp.tools.seller import router as seller_router
+from marketplace_mcp.auth import optional_auth, AuthUser
 
 app = FastAPI(
     title="Marketplace MCP Server",
@@ -23,11 +24,11 @@ app = FastAPI(
     description="MCP tools for Farmshare marketplace e-commerce",
 )
 
-# Include tool routers
-app.include_router(catalog_router)
-app.include_router(cart_router)
-app.include_router(orders_router)
-app.include_router(seller_router)
+# Include tool routers (with auth dependencies)
+app.include_router(catalog_router)  # Public endpoints
+app.include_router(cart_router)  # Optional auth
+app.include_router(orders_router, dependencies=[Depends(optional_auth)])
+app.include_router(seller_router, dependencies=[Depends(optional_auth)])
 
 # Configuration from environment
 MARKETPLACE_API_URL = os.getenv("MARKETPLACE_API_URL", "http://localhost:8001")
