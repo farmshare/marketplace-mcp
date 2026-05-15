@@ -1,6 +1,6 @@
 ---
 name: seller-agent
-description: AI agent for sellers to manage shops, list products, and fulfill orders on the Farmshare cooperative marketplace. Handles inventory, pricing, and order fulfillment.
+description: AI agent for selling products on the Farmshare cooperative marketplace. Creates shops, manages inventory, lists products, and fulfills orders.
 license: MIT
 metadata:
   category: e-commerce
@@ -12,50 +12,46 @@ metadata:
 
 ## Overview
 
-This skill enables AI agents to act as sellers on the Farmshare marketplace. It provides comprehensive tools for shop management, product listing, and order fulfillment.
+This skill enables AI agents to act as sellers on the Farmshare marketplace. It provides tools for shop creation, product management, inventory control, and order fulfillment.
 
 ## Prerequisites
 
 1. MCP server running at `http://localhost:8080`
 2. Marketplace API running at `http://localhost:8001`
-3. JWT token with seller permissions
-4. `X-User-ID` header for authenticated operations
+3. JWT token for authenticated operations (required for seller tools)
 
 ## Usage
 
 ### Typical Workflow
 
 1. **Create shop**: `POST /tools/shops`
-2. **List products**: `GET /tools/products?seller_id={shop_id}`
-3. **Add product**: `POST /tools/products`
-4. **View orders**: `GET /tools/seller/orders`
-5. **Fulfill order**: `POST /tools/seller/orders/{id}/fulfill`
+2. **Add products**: `POST /tools/products`
+3. **Manage inventory**: `PUT /tools/products/{id}`
+4. **Process orders**: `POST /tools/orders/{id}/fulfill`
 
 ## API Reference
 
-### Shop Management
+### Shop Tools
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/tools/shops` | POST | Create new shop |
-| `/tools/shops/my` | GET | List my shops |
-| `/tools/shops/{id}` | GET | Get shop details |
+| `/tools/shops/me` | GET | List my shops |
 
-### Product Management
+### Product Tools
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/tools/products` | POST | Create new product |
 | `/tools/products/{id}` | PUT | Update product |
 | `/tools/products/{id}` | DELETE | Delete product |
-| `/tools/products/my` | GET | List my products |
+| `/tools/products/me` | GET | List my products |
 
-### Order Fulfillment
+### Order Tools
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/tools/orders/seller` | GET | List orders for my shops |
-| `/tools/orders/{id}/fulfill` | POST | Mark order as fulfilled |
+| `/tools/orders/fulfill/{id}` | POST | Mark order as fulfilled |
 
 ## Examples
 
@@ -64,9 +60,10 @@ This skill enables AI agents to act as sellers on the Farmshare marketplace. It 
 ```json
 POST /tools/shops
 {
-  "name": "Green Valley Farm",
-  "description": "Organic vegetables and fruits",
-  "location": "Moscow Region"
+  "name": "Organic Farm Co.",
+  "description": "Fresh organic produce from our farm to your table",
+  "location": "Moscow Region",
+  "currency": "RUB"
 }
 ```
 
@@ -75,42 +72,60 @@ POST /tools/shops
 ```json
 POST /tools/products
 {
-  "shop_id": "shop_123",
   "name": "Organic Tomatoes",
-  "description": "Fresh organic tomatoes, 1kg",
-  "price": 250.00,
+  "description": "Fresh tomatoes grown without pesticides",
+  "price": 150.00,
   "currency": "RUB",
   "stock": 100,
-  "category": "vegetables"
+  "category": "vegetables",
+  "shop_id": "shop_123"
 }
 ```
 
-### Fulfill an order
+### Update product stock
 
 ```json
-POST /tools/orders/{order_id}/fulfill
+PUT /tools/products/{product_id}
 {
-  "tracking_number": "TRK123456789",
+  "stock": 75,
+  "price": 140.00
+}
+```
+
+### Fulfill order
+
+```json
+POST /tools/orders/fulfill/{order_id}
+{
+  "tracking_number": "TRK123456",
   "carrier": "CDEK"
 }
 ```
 
-## Product Fields
+## Product Schema
 
-| Field | Required | Description |
-|-------|----------|-------------|
-| `shop_id` | Yes | ID of the shop |
-| `name` | Yes | Product name |
-| `price` | Yes | Price in smallest currency unit |
-| `currency` | No | Currency code (default: RUB) |
-| `stock` | No | Available quantity |
-| `description` | No | Product description |
-| `category` | No | Product category |
-| `images` | No | Array of image URLs |
+| Field | Required | Type | Description |
+|-------|----------|------|-------------|
+| `name` | Yes | string | Product name |
+| `description` | No | string | Product description |
+| `price` | Yes | number | Price per unit |
+| `currency` | No | string | Currency code (default: RUB) |
+| `stock` | Yes | integer | Available stock |
+| `category` | No | string | Product category |
+| `shop_id` | Yes | string | Seller's shop ID |
+
+## Shop Schema
+
+| Field | Required | Type | Description |
+|-------|----------|------|-------------|
+| `name` | Yes | string | Shop name |
+| `description` | No | string | Shop description |
+| `location` | No | string | Shop location |
+| `currency` | No | string | Shop currency (default: RUB) |
 
 ## Notes
 
-- Products require an active shop
-- Stock levels are validated during order placement
-- Fulfillment triggers buyer notifications
-- All operations require authentication
+- All seller operations require authentication
+- Products must belong to a shop owned by the authenticated user
+- Stock levels affect availability in buyer search
+- Order fulfillment updates order status to "shipped"
